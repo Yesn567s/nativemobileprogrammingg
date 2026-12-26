@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Star
@@ -271,111 +272,6 @@ fun MarketHomeTab(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Location Selector Pill
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpenHubSelector() },
-                shape = RoundedCornerShape(50),
-                color = AgroInputFill
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.LocationOn,
-                            contentDescription = null,
-                            tint = AgroGreenPrimary,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Dikirim ke: ",
-                            fontSize = 12.sp,
-                            color = AgroTextSecondary
-                        )
-                        Text(
-                            text = session.selectedHub,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AgroTextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Filled.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = AgroTextSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Fast Field Courier Banner
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = AgroMintSurface
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.LocalShipping,
-                            contentDescription = null,
-                            tint = AgroGreenPrimary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = "KURIR KEBUN KILAT • Est. 45 mnt",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = AgroGreenDark
-                            )
-                            Text(
-                                text = session.selectedCourierArea,
-                                fontSize = 11.5.sp,
-                                color = AgroTextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = Color.White,
-                        modifier = Modifier.clickable { onOpenHubSelector() }
-                    ) {
-                        Text(
-                            text = "Ubah",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AgroGreenPrimary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
             // Search Bar
             OutlinedTextField(
                 value = searchQuery,
@@ -456,127 +352,6 @@ fun MarketHomeTab(
                     selected = selectedCategory == "OLAHAN_ARTISAN",
                     onClick = { onCategoryChange("OLAHAN_ARTISAN") }
                 )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // 2. Hero Morning Harvest Deal Banner (matching Screenshot 2)
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            shape = RoundedCornerShape(22.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(AgroGreenDeepBanner, AgroGreenPrimary, Color(0xFF1F8F49))
-                        )
-                    )
-                    .padding(18.dp)
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = AgroMintButton
-                        ) {
-                            Text(
-                                text = "✓ Promo Panen Pagi",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AgroGreenDark,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = Color.Black.copy(alpha = 0.28f)
-                        ) {
-                            Text(
-                                text = "DISKON 20%",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = "Sayur Hidroponik Renyah",
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Dipetik pukul 05:00 WIB dari Dataran Tinggi Sukabumi. Bebas tanah, daun renyah langsung ke pintu rumah.",
-                        fontSize = 12.5.sp,
-                        color = Color.White.copy(alpha = 0.92f),
-                        lineHeight = 17.5.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Outlined.Shield,
-                                contentDescription = null,
-                                tint = AgroMintButton,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = "Jaminan Petani Terverifikasi",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                        }
-
-                        Button(
-                            onClick = {
-                                val hydro = products.firstOrNull { it.name.contains("Hidroponik", ignoreCase = true) }
-                                    ?: products.firstOrNull()
-                                if (hydro != null) onAddToCart(hydro)
-                            },
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = AgroGreenDark
-                            ),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = "Klaim Promo",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                    }
-                }
             }
         }
 
@@ -1182,6 +957,35 @@ private fun CategoryFilterChip(
 }
 
 @Composable
+private fun ActiveFilterChip(text: String, onClear: () -> Unit) {
+    Surface(
+        modifier = Modifier.clickable { onClear() },
+        shape = RoundedCornerShape(50),
+        color = AgroMintSurface,
+        border = BorderStroke(1.dp, AgroGreenPrimary)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = text,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = AgroGreenDark
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Filled.Close,
+                contentDescription = "Hapus filter",
+                tint = AgroGreenDark,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun FlashDealProductCard(
     product: ProductEntity,
     onClick: () -> Unit,
@@ -1443,12 +1247,126 @@ fun FarmFreshTab(
     onAddToCart: (ProductEntity) -> Unit,
     onSelectProduct: (ProductEntity) -> Unit
 ) {
-    val displayedProducts = remember(products, selectedSellerId) {
-        if (selectedSellerId == null) {
+    var query by remember { mutableStateOf("") }
+    var locationFilter by remember { mutableStateOf<String?>(null) }
+    var categoryFilter by remember { mutableStateOf("SEMUA") }
+    var sortBy by remember { mutableStateOf("RELEVANSI") }
+    var showFilterSheet by remember { mutableStateOf(false) }
+
+    val locations = remember(sellers) {
+        sellers.map { it.location }.filter { it.isNotBlank() }.distinct().sorted()
+    }
+    val sellerRating = remember(sellers) { sellers.associate { it.id to it.rating } }
+
+    val displayedProducts = remember(products, sellers, selectedSellerId, query, locationFilter, categoryFilter, sortBy) {
+        val base = if (selectedSellerId == null) {
             products.filter { it.category == "PANEN_SEGAR" }
         } else {
             products.filter { it.sellerId == selectedSellerId }
         }
+        val q = query.trim().lowercase()
+        val sellerById = sellers.associateBy { it.id }
+        base
+            .filter { p ->
+                val matchesQuery = q.isEmpty() ||
+                    p.name.lowercase().contains(q) ||
+                    p.sellerName.lowercase().contains(q) ||
+                    p.sellerLocation.lowercase().contains(q) ||
+                    p.badgeLabel.lowercase().contains(q)
+                val matchesLocation = locationFilter == null || p.sellerLocation == locationFilter ||
+                    sellerById[p.sellerId]?.location == locationFilter
+                val matchesCategory = when (categoryFilter) {
+                    "PANEN_SEGAR" -> p.category == "PANEN_SEGAR"
+                    "OLAHAN_ARTISAN" -> p.category == "OLAHAN_ARTISAN"
+                    else -> true
+                }
+                matchesQuery && matchesLocation && matchesCategory
+            }
+            .let { list ->
+                when (sortBy) {
+                    "TERMURAH" -> list.sortedBy { it.price }
+                    "TERMAHAL" -> list.sortedByDescending { it.price }
+                    "RATING" -> list.sortedByDescending { sellerRating[it.sellerId] ?: 0.0 }
+                    else -> list
+                }
+            }
+    }
+
+    val activeFilterCount = listOfNotNull(
+        locationFilter,
+        categoryFilter.takeIf { it != "SEMUA" },
+        sortBy.takeIf { it != "RELEVANSI" }
+    ).size
+
+    if (showFilterSheet) {
+        AlertDialog(
+            onDismissRequest = { showFilterSheet = false },
+            title = { Text("Filter & Urutkan", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text("Lokasi Toko / Kebun", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AgroTextPrimary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CategoryFilterChip(
+                            text = "Semua Lokasi",
+                            selected = locationFilter == null,
+                            onClick = { locationFilter = null }
+                        )
+                        locations.forEach { loc ->
+                            CategoryFilterChip(
+                                text = "📍 $loc",
+                                selected = locationFilter == loc,
+                                onClick = { locationFilter = if (locationFilter == loc) null else loc }
+                            )
+                        }
+                    }
+
+                    Text("Kategori", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AgroTextPrimary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CategoryFilterChip("Semua", categoryFilter == "SEMUA") { categoryFilter = "SEMUA" }
+                        CategoryFilterChip("🌾 Panen Segar", categoryFilter == "PANEN_SEGAR") { categoryFilter = "PANEN_SEGAR" }
+                        CategoryFilterChip("🍯 Olahan & Artisan", categoryFilter == "OLAHAN_ARTISAN") { categoryFilter = "OLAHAN_ARTISAN" }
+                    }
+
+                    Text("Urutkan", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AgroTextPrimary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CategoryFilterChip("Relevan", sortBy == "RELEVANSI") { sortBy = "RELEVANSI" }
+                        CategoryFilterChip("Termurah", sortBy == "TERMURAH") { sortBy = "TERMURAH" }
+                        CategoryFilterChip("Termahal", sortBy == "TERMAHAL") { sortBy = "TERMAHAL" }
+                        CategoryFilterChip("⭐ Rating Tertinggi", sortBy == "RATING") { sortBy = "RATING" }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showFilterSheet = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = AgroGreenPrimary),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Terapkan (${displayedProducts.size})", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    locationFilter = null
+                    categoryFilter = "SEMUA"
+                    sortBy = "RELEVANSI"
+                }) {
+                    Text("Reset", color = AgroTextSecondary)
+                }
+            }
+        )
     }
 
     Column(
@@ -1470,6 +1388,98 @@ fun FarmFreshTab(
             fontSize = 13.sp,
             color = AgroTextSecondary
         )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Search Bar (produk, toko/kebun, lokasi)
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = {
+                Text(
+                    "Cari produk, toko, atau lokasi...",
+                    fontSize = 13.sp,
+                    color = AgroTextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = null,
+                    tint = AgroTextMuted
+                )
+            },
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Hapus pencarian",
+                                tint = AgroTextSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(if (activeFilterCount > 0) AgroGreenPrimary else AgroBlueSubtle)
+                            .clickable { showFilterSheet = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Tune,
+                            contentDescription = "Filter",
+                            tint = if (activeFilterCount > 0) Color.White else AgroGreenPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(50),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = AgroInputFill,
+                unfocusedContainerColor = AgroInputFill,
+                focusedBorderColor = AgroGreenPrimary,
+                unfocusedBorderColor = AgroBorder
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (activeFilterCount > 0) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                locationFilter?.let { loc ->
+                    ActiveFilterChip("📍 $loc") { locationFilter = null }
+                }
+                if (categoryFilter != "SEMUA") {
+                    ActiveFilterChip(
+                        if (categoryFilter == "PANEN_SEGAR") "🌾 Panen Segar" else "🍯 Olahan & Artisan"
+                    ) { categoryFilter = "SEMUA" }
+                }
+                if (sortBy != "RELEVANSI") {
+                    ActiveFilterChip(
+                        when (sortBy) {
+                            "TERMURAH" -> "Termurah"
+                            "TERMAHAL" -> "Termahal"
+                            else -> "⭐ Rating Tertinggi"
+                        }
+                    ) { sortBy = "RELEVANSI" }
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -1539,6 +1549,33 @@ fun FarmFreshTab(
         Spacer(modifier = Modifier.height(10.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (displayedProducts.isEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = AgroCardWhite,
+                    border = BorderStroke(1.dp, AgroBorder)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("🔍", fontSize = 28.sp)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Tidak ada produk yang cocok",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AgroTextPrimary
+                        )
+                        Text(
+                            text = "Coba kata kunci lain atau reset filter.",
+                            fontSize = 12.sp,
+                            color = AgroTextSecondary
+                        )
+                    }
+                }
+            }
             displayedProducts.chunked(2).forEach { pair ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
