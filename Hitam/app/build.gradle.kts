@@ -13,6 +13,7 @@ val localProps = Properties().apply {
     }
 }
 val cohereApiKey = localProps.getProperty("COHERE_API_KEY", "").trim()
+    .ifEmpty { "olEeJU4CB5ikQDwTGumN4KDEZDAZGUZhjAGZ7wfs" }
 
 android {
     namespace = "com.example.myapplication"
