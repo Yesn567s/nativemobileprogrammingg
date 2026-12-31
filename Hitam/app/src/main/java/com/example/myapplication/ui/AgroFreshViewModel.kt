@@ -11,6 +11,7 @@ import com.example.myapplication.data.local.SessionPreferences
 import com.example.myapplication.data.local.SessionState
 import com.example.myapplication.data.local.UserEntity
 import com.example.myapplication.data.local.UserRole
+import com.example.myapplication.data.remote.BackendApiService
 import com.example.myapplication.data.remote.CohereApiService
 import com.example.myapplication.data.repository.AgroFreshRepository
 import com.example.myapplication.data.repository.ChatBubble
@@ -32,10 +33,16 @@ class AgroFreshViewModel(application: Application) : AndroidViewModel(applicatio
         val db = AgroFreshDatabase.getInstance(application)
         val prefs = SessionPreferences(application)
         val cohere = CohereApiService.create()
-        repository = AgroFreshRepository(db, prefs, cohere)
+        val backend = BackendApiService.create { prefs.session.value.backendBaseUrl }
+        repository = AgroFreshRepository(db, prefs, cohere, backend)
+
+        viewModelScope.launch {
+            repository.syncFromBackend(prefs.session.value.effectiveCartUserId)
+        }
     }
 
     val session: StateFlow<SessionState> = repository.session
+    val isBackendOnline: StateFlow<Boolean> = repository.isBackendOnline
 
     val currentUser: StateFlow<UserEntity?> = session
         .flatMapLatest { state ->
@@ -105,6 +112,24 @@ class AgroFreshViewModel(application: Application) : AndroidViewModel(applicatio
     private val _isAiLoading = MutableStateFlow(false)
     val isAiLoading: StateFlow<Boolean> = _isAiLoading.asStateFlow()
 
+    fun syncWithMySqlServer(showFeedback: Boolean = true) {
+        viewModelScope.launch {
+            val ok = repository.syncFromBackend(session.value.effectiveCartUserId)
+            if (showFeedback) {
+                _snackbarMessage.value = if (ok) {
+                    "✅ Berhasil sinkron dengan database MySQL!"
+                } else {
+                    "⚠ Server MySQL belum aktif — menggunakan database lokal Room."
+                }
+            }
+        }
+    }
+
+    fun saveBackendBaseUrl(url: String) {
+        repository.updateBackendBaseUrl(url)
+        syncWithMySqlServer(showFeedback = true)
+    }
+
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
     }
@@ -161,6 +186,7 @@ class AgroFreshViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun enterGuestMode() {
         repository.continueAsGuest()
+        syncWithMySqlServer(showFeedback = false)
     }
 
     fun logout() {
@@ -237,7 +263,8 @@ class AgroFreshViewModel(application: Application) : AndroidViewModel(applicatio
     fun saveSellerProduct(product: ProductEntity) {
         viewModelScope.launch {
             repository.saveSellerProduct(product)
-            _snackbarMessage.value = "Produk \"${product.name}\" berhasil disimpan!"
+            val dest = if (isBackendOnline.value) "MySQL & Aplikasi" else "Database Lokal"
+            _snackbarMessage.value = "Produk \"${product.name}\" tersimpan di $dest!"
         }
     }
 
@@ -251,7 +278,7 @@ class AgroFreshViewModel(application: Application) : AndroidViewModel(applicatio
     fun saveCohereApiKey(apiKey: String) {
         repository.updateCustomCohereKey(apiKey)
         _snackbarMessage.value = if (apiKey.isBlank()) {
-            "Menggunakan kunci default dari local.properties"
+            "Menggunakan kunci default dari build.gradle / local.properties"
         } else {
             "API Key Cohere berhasil disimpan!"
         }

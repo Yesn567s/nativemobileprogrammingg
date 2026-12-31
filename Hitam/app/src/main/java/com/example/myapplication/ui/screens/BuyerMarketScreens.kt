@@ -1771,10 +1771,16 @@ fun HubSelectorDialog(
 fun ProfileAccountDialog(
     currentUser: UserEntity?,
     isGuest: Boolean,
+    isBackendOnline: Boolean = false,
+    backendBaseUrl: String = "http://10.0.2.2:3000/",
+    onSaveBackendUrl: (String) -> Unit = {},
+    onSyncMySql: () -> Unit = {},
     onOpenApiKeySettings: () -> Unit,
     onLogoutOrSignIn: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    var serverUrlInput by remember(backendBaseUrl) { mutableStateOf(backendBaseUrl) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -1808,7 +1814,49 @@ fun ProfileAccountDialog(
                         color = AgroTextSecondary
                     )
                 }
+
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isBackendOnline) AgroMintSurface else AgroPeachSurface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (isBackendOnline) {
+                            "🟢 Terhubung ke Server Express + MySQL"
+                        } else {
+                            "🟡 Offline dari Server MySQL (Mode Room Lokal)"
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isBackendOnline) AgroGreenDark else AgroAmberDark,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+
+                OutlinedTextField(
+                    value = serverUrlInput,
+                    onValueChange = { serverUrlInput = it },
+                    label = { Text("URL Server MySQL (10.0.2.2 = Emulator)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedButton(
+                    onClick = {
+                        if (serverUrlInput != backendBaseUrl) {
+                            onSaveBackendUrl(serverUrlInput)
+                        } else {
+                            onSyncMySql()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("🔄 Simpan URL & Sinkronkan MySQL")
+                }
+
                 OutlinedButton(
                     onClick = {
                         onDismiss()

@@ -1,5 +1,6 @@
 package com.example.myapplication
 
+import com.example.myapplication.data.local.SessionPreferences
 import com.example.myapplication.data.local.UserRole
 import com.example.myapplication.data.remote.CohereChatRequest
 import com.example.myapplication.data.remote.CohereMessageDto
@@ -29,5 +30,12 @@ class ExampleUnitTest {
         )
         assertEquals("command-a-03-2025", req.model)
         assertTrue(req.messages.isNotEmpty())
+    }
+
+    @Test
+    fun backendBaseUrl_normalizesSchemeAndTrailingSlash() {
+        assertEquals("http://10.0.2.2:3000/", SessionPreferences.normalizeBaseUrl(""))
+        assertEquals("http://192.168.1.5:3000/", SessionPreferences.normalizeBaseUrl("192.168.1.5:3000"))
+        assertEquals("http://10.0.2.2:3000/", SessionPreferences.normalizeBaseUrl("http://10.0.2.2:3000"))
     }
 }

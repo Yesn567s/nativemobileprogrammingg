@@ -12,7 +12,8 @@ data class SessionState(
     val rememberMe: Boolean = true,
     val selectedHub: String = "Jakarta Selatan • Farm Hub 1",
     val selectedCourierArea: String = "Kebayoran Baru, Jakarta • Hub Kebun Barat",
-    val customCohereApiKey: String = ""
+    val customCohereApiKey: String = "",
+    val backendBaseUrl: String = DEFAULT_BACKEND_URL
 ) {
     val isAuthenticatedOrGuest: Boolean
         get() = userId != null || isGuest
@@ -22,6 +23,10 @@ data class SessionState(
 
     val activeCohereApiKey: String
         get() = customCohereApiKey.trim().ifEmpty { BuildConfig.COHERE_API_KEY.trim() }
+
+    companion object {
+        const val DEFAULT_BACKEND_URL = "http://10.0.2.2:3000/"
+    }
 }
 
 class SessionPreferences(context: Context) {
@@ -36,6 +41,8 @@ class SessionPreferences(context: Context) {
             prefs.getLong(KEY_USER_ID, -1L).takeIf { it > 0L }
         } else null
         val savedGuest = remember && prefs.getBoolean(KEY_IS_GUEST, false) && savedUserId == null
+        val rawUrl = prefs.getString(KEY_BACKEND_URL, SessionState.DEFAULT_BACKEND_URL)
+            ?: SessionState.DEFAULT_BACKEND_URL
         return SessionState(
             userId = savedUserId,
             isGuest = savedGuest,
@@ -46,7 +53,8 @@ class SessionPreferences(context: Context) {
                 KEY_COURIER_AREA,
                 "Kebayoran Baru, Jakarta • Hub Kebun Barat"
             ) ?: "Kebayoran Baru, Jakarta • Hub Kebun Barat",
-            customCohereApiKey = prefs.getString(KEY_COHERE_KEY, "") ?: ""
+            customCohereApiKey = prefs.getString(KEY_COHERE_KEY, "") ?: "",
+            backendBaseUrl = normalizeBaseUrl(rawUrl)
         )
     }
 
@@ -110,6 +118,12 @@ class SessionPreferences(context: Context) {
         _session.value = _session.value.copy(customCohereApiKey = trimmed)
     }
 
+    fun updateBackendBaseUrl(url: String) {
+        val normalized = normalizeBaseUrl(url)
+        prefs.edit().putString(KEY_BACKEND_URL, normalized).apply()
+        _session.value = _session.value.copy(backendBaseUrl = normalized)
+    }
+
     companion object {
         private const val KEY_USER_ID = "user_id"
         private const val KEY_IS_GUEST = "is_guest"
@@ -117,5 +131,16 @@ class SessionPreferences(context: Context) {
         private const val KEY_SELECTED_HUB = "selected_hub"
         private const val KEY_COURIER_AREA = "courier_area"
         private const val KEY_COHERE_KEY = "custom_cohere_key"
+        private const val KEY_BACKEND_URL = "backend_base_url"
+
+        fun normalizeBaseUrl(raw: String): String {
+            val clean = raw.trim().ifEmpty { SessionState.DEFAULT_BACKEND_URL }
+            val withScheme = if (clean.startsWith("http://") || clean.startsWith("https://")) {
+                clean
+            } else {
+                "http://$clean"
+            }
+            return if (withScheme.endsWith("/")) withScheme else "$withScheme/"
+        }
     }
 }

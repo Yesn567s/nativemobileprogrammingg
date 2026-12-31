@@ -11,11 +11,23 @@ import com.example.myapplication.data.local.SessionPreferences
 import com.example.myapplication.data.local.SessionState
 import com.example.myapplication.data.local.UserEntity
 import com.example.myapplication.data.local.UserRole
+import com.example.myapplication.data.remote.ApiErrorDto
+import com.example.myapplication.data.remote.BackendApiService
+import com.example.myapplication.data.remote.CartAdjustRequestDto
 import com.example.myapplication.data.remote.CohereApiService
 import com.example.myapplication.data.remote.CohereChatRequest
 import com.example.myapplication.data.remote.CohereMessageDto
+import com.example.myapplication.data.remote.CreateOrderItemDto
+import com.example.myapplication.data.remote.CreateOrderRequestDto
+import com.example.myapplication.data.remote.FavoriteUpdateDto
+import com.example.myapplication.data.remote.LoginRequestDto
+import com.example.myapplication.data.remote.RegisterRequestDto
+import com.example.myapplication.data.remote.StatusUpdateDto
+import com.google.gson.Gson
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -31,14 +43,19 @@ data class ChatBubble(
 class AgroFreshRepository(
     private val db: AgroFreshDatabase,
     private val sessionPrefs: SessionPreferences,
-    private val cohereApi: CohereApiService
+    private val cohereApi: CohereApiService,
+    private val backendApi: BackendApiService
 ) {
     private val userDao = db.userDao()
     private val productDao = db.productDao()
     private val cartDao = db.cartDao()
     private val orderDao = db.orderDao()
+    private val gson = Gson()
 
     val session: StateFlow<SessionState> = sessionPrefs.session
+
+    private val _isBackendOnline = MutableStateFlow(false)
+    val isBackendOnline: StateFlow<Boolean> = _isBackendOnline.asStateFlow()
 
     fun observeUser(userId: Long): Flow<UserEntity?> = userDao.observeUserById(userId)
 
@@ -58,16 +75,97 @@ class AgroFreshRepository(
     fun observeSellerOrders(sellerId: Long): Flow<List<OrderWithItems>> =
         orderDao.observeOrdersForSeller(sellerId)
 
+    private fun extractApiError(errorBody: String?, fallback: String): String {
+        if (errorBody.isNullOrBlank()) return fallback
+        return try {
+            gson.fromJson(errorBody, ApiErrorDto::class.java)?.message?.takeIf { it.isNotBlank() }
+                ?: fallback
+        } catch (_: Exception) {
+            fallback
+        }
+    }
+
+    /**
+     * Pulls latest Users, Products, Cart, and Orders from the Express + Sequelize + MySQL server
+     * and mirrors them into local Room SQLite cache.
+     */
+    suspend fun syncFromBackend(userId: Long = session.value.effectiveCartUserId): Boolean {
+        return try {
+            val response = backendApi.bootstrap(userId)
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                if (body.users.isNotEmpty()) {
+                    userDao.upsertUsers(body.users)
+                }
+                if (body.products.isNotEmpty()) {
+                    productDao.replaceAllProducts(body.products)
+                }
+                cartDao.replaceCartForUser(userId, body.cartItems)
+
+                val orderEntities = body.orders.map { it.toOrderEntity() }
+                val allOrderItems = body.orders.flatMap { remoteOrder ->
+                    remoteOrder.items.map { item -> item.copy(orderId = remoteOrder.id) }
+                }
+                orderDao.replaceAllOrders(orderEntities, allOrderItems)
+
+                _isBackendOnline.value = true
+                true
+            } else {
+                _isBackendOnline.value = false
+                false
+            }
+        } catch (_: Exception) {
+            _isBackendOnline.value = false
+            false
+        }
+    }
+
+    private suspend fun refreshCartFromBackend(userId: Long) {
+        try {
+            val res = backendApi.getCart(userId)
+            val items = res.body()
+            if (res.isSuccessful && items != null) {
+                cartDao.replaceCartForUser(userId, items)
+                _isBackendOnline.value = true
+            }
+        } catch (_: Exception) {
+            _isBackendOnline.value = false
+        }
+    }
+
     suspend fun login(emailOrPhone: String, password: String, rememberMe: Boolean): Result<UserEntity> {
         val cleanInput = emailOrPhone.trim()
         if (cleanInput.isEmpty() || password.isEmpty()) {
             return Result.failure(IllegalArgumentException("Email/No. HP dan kata sandi wajib diisi."))
         }
+
+        // 1. Try Express + MySQL API first
+        try {
+            val remoteRes = backendApi.login(LoginRequestDto(cleanInput, password))
+            if (remoteRes.isSuccessful && remoteRes.body() != null) {
+                val remoteUser = remoteRes.body()!!
+                _isBackendOnline.value = true
+                userDao.upsertUser(remoteUser)
+                sessionPrefs.setLoggedInUser(remoteUser.id, rememberMe)
+                syncFromBackend(remoteUser.id)
+                return Result.success(remoteUser)
+            } else if (remoteRes.code() in 400..499) {
+                _isBackendOnline.value = true
+                val msg = extractApiError(
+                    remoteRes.errorBody()?.string(),
+                    "Email/No. HP atau kata sandi tidak ditemukan."
+                )
+                return Result.failure(IllegalArgumentException(msg))
+            }
+        } catch (_: Exception) {
+            _isBackendOnline.value = false
+        }
+
+        // 2. Offline Fallback to local Room SQLite
         val user = userDao.login(cleanInput, password)
             ?: return Result.failure(IllegalArgumentException("Email/No. HP atau kata sandi tidak ditemukan."))
 
-        // Merge guest cart items into logged-in buyer cart if any
-        mergeGuestCartIntoUser(user.id)
+        mergeGuestCartIntoUserLocal(user.id)
         sessionPrefs.setLoggedInUser(user.id, rememberMe)
         return Result.success(user)
     }
@@ -86,6 +184,39 @@ class AgroFreshRepository(
                 IllegalArgumentException("Lengkapi semua kolom dan gunakan kata sandi minimal 6 karakter.")
             )
         }
+
+        // 1. Try Express + MySQL API first
+        try {
+            val remoteRes = backendApi.register(
+                RegisterRequestDto(
+                    name = name.trim(),
+                    emailOrPhone = cleanEmail,
+                    password = password,
+                    role = role.name,
+                    farmOrStoreName = farmOrStoreName.trim(),
+                    location = location.trim()
+                )
+            )
+            if (remoteRes.isSuccessful && remoteRes.body() != null) {
+                val savedUser = remoteRes.body()!!
+                _isBackendOnline.value = true
+                userDao.upsertUser(savedUser)
+                sessionPrefs.setLoggedInUser(savedUser.id, rememberMe = true)
+                syncFromBackend(savedUser.id)
+                return Result.success(savedUser)
+            } else if (remoteRes.code() in 400..499) {
+                _isBackendOnline.value = true
+                val msg = extractApiError(
+                    remoteRes.errorBody()?.string(),
+                    "Gagal mendaftarkan akun di server MySQL."
+                )
+                return Result.failure(IllegalArgumentException(msg))
+            }
+        } catch (_: Exception) {
+            _isBackendOnline.value = false
+        }
+
+        // 2. Offline Fallback to local Room SQLite
         if (userDao.findByEmailOrPhone(cleanEmail) != null) {
             return Result.failure(
                 IllegalArgumentException("Email atau nomor HP tersebut sudah terdaftar di AgroFresh.")
@@ -119,12 +250,12 @@ class AgroFreshRepository(
 
         val newId = userDao.insertUser(entity)
         val saved = entity.copy(id = newId)
-        mergeGuestCartIntoUser(newId)
+        mergeGuestCartIntoUserLocal(newId)
         sessionPrefs.setLoggedInUser(newId, rememberMe = true)
         return Result.success(saved)
     }
 
-    private suspend fun mergeGuestCartIntoUser(targetUserId: Long) {
+    private suspend fun mergeGuestCartIntoUserLocal(targetUserId: Long) {
         val guestItems = cartDao.getGuestCartItems()
         if (guestItems.isEmpty()) return
         for (guestItem in guestItems) {
@@ -160,7 +291,23 @@ class AgroFreshRepository(
         sessionPrefs.updateCustomCohereKey(apiKey)
     }
 
+    fun updateBackendBaseUrl(url: String) {
+        sessionPrefs.updateBackendBaseUrl(url)
+    }
+
     suspend fun addToCart(userId: Long, productId: Long, deltaQty: Int = 1) {
+        try {
+            val res = backendApi.adjustCart(CartAdjustRequestDto(userId, productId, deltaQty))
+            if (res.isSuccessful) {
+                _isBackendOnline.value = true
+                refreshCartFromBackend(userId)
+                return
+            }
+        } catch (_: Exception) {
+            _isBackendOnline.value = false
+        }
+
+        // Local Room fallback
         val product = productDao.getProductById(productId) ?: return
         val existing = cartDao.getCartItem(userId, productId)
         if (existing == null) {
@@ -186,10 +333,30 @@ class AgroFreshRepository(
     }
 
     suspend fun removeCartItem(cartId: Long) {
+        try {
+            val res = backendApi.removeCartItem(cartId)
+            if (res.isSuccessful) {
+                _isBackendOnline.value = true
+                cartDao.deleteCartItemById(cartId)
+                return
+            }
+        } catch (_: Exception) {
+            _isBackendOnline.value = false
+        }
         cartDao.deleteCartItemById(cartId)
     }
 
     suspend fun toggleFavorite(productId: Long, isFavorite: Boolean) {
+        try {
+            val res = backendApi.toggleFavorite(productId, FavoriteUpdateDto(isFavorite))
+            if (res.isSuccessful && res.body() != null) {
+                _isBackendOnline.value = true
+                productDao.insertProduct(res.body()!!)
+                return
+            }
+        } catch (_: Exception) {
+            _isBackendOnline.value = false
+        }
         productDao.setFavorite(productId, isFavorite)
     }
 
@@ -206,6 +373,49 @@ class AgroFreshRepository(
             return Result.failure(IllegalArgumentException("Keranjang belanja Anda masih kosong."))
         }
 
+        // 1. Try Express + MySQL Checkout transaction first
+        try {
+            val remoteRes = backendApi.placeOrder(
+                CreateOrderRequestDto(
+                    buyerId = buyerId,
+                    buyerName = buyerName.ifBlank { "Pelanggan Tamu" },
+                    deliveryMethod = deliveryMethod,
+                    deliveryAddress = deliveryAddress,
+                    paymentMethod = paymentMethod,
+                    voucherCode = voucherCode,
+                    items = cartItems.map {
+                        CreateOrderItemDto(
+                            productId = it.productId,
+                            sellerId = it.sellerId,
+                            sellerName = it.sellerName,
+                            productName = it.name,
+                            unitWeight = it.unitWeight,
+                            price = it.price,
+                            quantity = it.quantity,
+                            emojiIcon = it.emojiIcon
+                        )
+                    }
+                )
+            )
+            if (remoteRes.isSuccessful && remoteRes.body() != null) {
+                val remoteOrder = remoteRes.body()!!
+                _isBackendOnline.value = true
+                val orderEntity = remoteOrder.toOrderEntity()
+                val orderItems = remoteOrder.items.map { it.copy(orderId = remoteOrder.id) }
+                orderDao.upsertSingleOrder(orderEntity, orderItems)
+                cartDao.clearCartForUser(buyerId)
+                // Sync updated product stock from MySQL
+                val prodRes = backendApi.getAllProducts()
+                if (prodRes.isSuccessful && prodRes.body() != null) {
+                    productDao.replaceAllProducts(prodRes.body()!!)
+                }
+                return Result.success(orderEntity)
+            }
+        } catch (_: Exception) {
+            _isBackendOnline.value = false
+        }
+
+        // 2. Offline Fallback to local Room SQLite
         val subtotal = cartItems.sumOf { it.price * it.quantity }
         val deliveryFee = if (deliveryMethod == "AMBIL_HUB") 0 else 8000
         val cleanVoucher = voucherCode?.trim()?.uppercase(Locale.ROOT)
@@ -257,10 +467,44 @@ class AgroFreshRepository(
     }
 
     suspend fun updateOrderStatus(orderId: Long, newStatus: String) {
+        try {
+            val res = backendApi.updateOrderStatus(orderId, StatusUpdateDto(newStatus))
+            if (res.isSuccessful && res.body() != null) {
+                _isBackendOnline.value = true
+                val remoteOrder = res.body()!!
+                orderDao.upsertSingleOrder(
+                    remoteOrder.toOrderEntity(),
+                    remoteOrder.items.map { it.copy(orderId = remoteOrder.id) }
+                )
+                return
+            }
+        } catch (_: Exception) {
+            _isBackendOnline.value = false
+        }
         orderDao.updateOrderStatus(orderId, newStatus)
     }
 
+    /**
+     * Seller CRUD (Orang 4): Writes directly to Express + Sequelize + MySQL first,
+     * then mirrors the saved record into Room SQLite.
+     */
     suspend fun saveSellerProduct(product: ProductEntity) {
+        try {
+            val res = if (product.id == 0L) {
+                backendApi.createProduct(product)
+            } else {
+                backendApi.updateProduct(product.id, product)
+            }
+            if (res.isSuccessful && res.body() != null) {
+                _isBackendOnline.value = true
+                productDao.insertProduct(res.body()!!)
+                return
+            }
+        } catch (_: Exception) {
+            _isBackendOnline.value = false
+        }
+
+        // Offline Room fallback
         if (product.id == 0L) {
             productDao.insertProduct(product)
         } else {
@@ -269,6 +513,16 @@ class AgroFreshRepository(
     }
 
     suspend fun deleteSellerProduct(product: ProductEntity) {
+        try {
+            val res = backendApi.deleteProduct(product.id)
+            if (res.isSuccessful) {
+                _isBackendOnline.value = true
+                productDao.deleteProductById(product.id)
+                return
+            }
+        } catch (_: Exception) {
+            _isBackendOnline.value = false
+        }
         productDao.deleteProduct(product)
     }
 
@@ -288,7 +542,7 @@ class AgroFreshRepository(
             )
         }
 
-        val rupiahFmt = NumberFormat.getNumberInstance(Locale("id", "ID"))
+        val rupiahFmt = NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID"))
         val catalogSummary = currentProducts.take(15).joinToString("\n") { p ->
             val promoTag = if (p.isFlashDeal) " [PROMO PANEN KILAT]" else ""
             "- ${p.emojiIcon} ${p.name} (${p.unitWeight}) dari ${p.sellerName}: Rp ${rupiahFmt.format(p.price)} | Stok: ${p.stock} | Info: ${p.harvestInfo}$promoTag"
@@ -337,7 +591,6 @@ class AgroFreshRepository(
                     messages = messages
                 )
             )
-            // Fallback ke command-r7b-12-2024 bila akun trial membatasi model tertentu
             if (!response.isSuccessful && response.code() in listOf(400, 404)) {
                 response = cohereApi.chat(
                     bearerToken = "Bearer $apiKey",

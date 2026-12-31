@@ -91,6 +91,8 @@ fun SellerDashboardScreen(
     seller: UserEntity,
     sellerProducts: List<ProductEntity>,
     sellerOrders: List<OrderWithItems>,
+    isBackendOnline: Boolean = false,
+    onSyncMySql: () -> Unit = {},
     onSaveProduct: (ProductEntity) -> Unit,
     onDeleteProduct: (ProductEntity) -> Unit,
     onUpdateOrderStatus: (orderId: Long, newStatus: String) -> Unit,
@@ -240,6 +242,24 @@ fun SellerDashboardScreen(
                     fontSize = 12.5.sp,
                     color = Color.White.copy(alpha = 0.9f)
                 )
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    modifier = Modifier.clickable { onSyncMySql() },
+                    shape = RoundedCornerShape(50),
+                    color = Color.White.copy(alpha = 0.18f)
+                ) {
+                    Text(
+                        text = if (isBackendOnline) {
+                            "🟢 Database MySQL Terhubung (Ketuk untuk Sinkron)"
+                        } else {
+                            "🟡 Mode Lokal Room — Ketuk untuk Cek Server MySQL"
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 

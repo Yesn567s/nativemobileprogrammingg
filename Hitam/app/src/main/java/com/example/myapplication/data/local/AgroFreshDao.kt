@@ -29,6 +29,12 @@ interface UserDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertUser(user: UserEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertUser(user: UserEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertUsers(users: List<UserEntity>)
+
     @Update
     suspend fun updateUser(user: UserEntity)
 
@@ -53,11 +59,23 @@ interface ProductDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProducts(products: List<ProductEntity>)
 
+    @Query("DELETE FROM products")
+    suspend fun clearAllProducts()
+
+    @Transaction
+    suspend fun replaceAllProducts(products: List<ProductEntity>) {
+        clearAllProducts()
+        insertProducts(products)
+    }
+
     @Update
     suspend fun updateProduct(product: ProductEntity)
 
     @Delete
     suspend fun deleteProduct(product: ProductEntity)
+
+    @Query("DELETE FROM products WHERE id = :productId")
+    suspend fun deleteProductById(productId: Long)
 
     @Query("UPDATE products SET isFavorite = :isFavorite WHERE id = :productId")
     suspend fun setFavorite(productId: Long, isFavorite: Boolean)
@@ -89,6 +107,9 @@ interface CartDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCartItem(item: CartItemEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCartItems(items: List<CartItemEntity>)
+
     @Update
     suspend fun updateCartItem(item: CartItemEntity)
 
@@ -97,6 +118,12 @@ interface CartDao {
 
     @Query("DELETE FROM cart_items WHERE userId = :userId")
     suspend fun clearCartForUser(userId: Long)
+
+    @Transaction
+    suspend fun replaceCartForUser(userId: Long, items: List<CartItemEntity>) {
+        clearCartForUser(userId)
+        insertCartItems(items)
+    }
 
     @Query("SELECT * FROM cart_items WHERE userId = 0")
     suspend fun getGuestCartItems(): List<CartItemEntity>
@@ -132,7 +159,34 @@ interface OrderDao {
     suspend fun insertOrder(order: OrderEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrders(orders: List<OrderEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrderItems(items: List<OrderItemEntity>)
+
+    @Query("DELETE FROM orders")
+    suspend fun clearAllOrders()
+
+    @Query("DELETE FROM order_items")
+    suspend fun clearAllOrderItems()
+
+    @Query("DELETE FROM order_items WHERE orderId = :orderId")
+    suspend fun deleteOrderItemsByOrderId(orderId: Long)
+
+    @Transaction
+    suspend fun replaceAllOrders(orders: List<OrderEntity>, items: List<OrderItemEntity>) {
+        clearAllOrderItems()
+        clearAllOrders()
+        insertOrders(orders)
+        insertOrderItems(items)
+    }
+
+    @Transaction
+    suspend fun upsertSingleOrder(order: OrderEntity, items: List<OrderItemEntity>) {
+        insertOrder(order)
+        deleteOrderItemsByOrderId(order.id)
+        insertOrderItems(items)
+    }
 
     @Query("UPDATE orders SET status = :newStatus WHERE id = :orderId")
     suspend fun updateOrderStatus(orderId: Long, newStatus: String)

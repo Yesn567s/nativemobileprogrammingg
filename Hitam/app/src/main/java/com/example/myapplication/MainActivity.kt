@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AgroFreshAppRoot(vm: AgroFreshViewModel = viewModel()) {
     val session by vm.session.collectAsState()
+    val isBackendOnline by vm.isBackendOnline.collectAsState()
     val currentUser by vm.currentUser.collectAsState()
     val products by vm.allProducts.collectAsState()
     val sellers by vm.allSellers.collectAsState()
@@ -190,6 +191,10 @@ fun AgroFreshAppRoot(vm: AgroFreshViewModel = viewModel()) {
         ProfileAccountDialog(
             currentUser = currentUser,
             isGuest = session.isGuest,
+            isBackendOnline = isBackendOnline,
+            backendBaseUrl = session.backendBaseUrl,
+            onSaveBackendUrl = { vm.saveBackendBaseUrl(it) },
+            onSyncMySql = { vm.syncWithMySqlServer(showFeedback = true) },
             onOpenApiKeySettings = { showApiKeyDialog = true },
             onLogoutOrSignIn = {
                 vm.logout()
@@ -348,6 +353,8 @@ fun AgroFreshAppRoot(vm: AgroFreshViewModel = viewModel()) {
                     seller = sellerEntity,
                     sellerProducts = sellerProducts,
                     sellerOrders = sellerOrders,
+                    isBackendOnline = isBackendOnline,
+                    onSyncMySql = { vm.syncWithMySqlServer(showFeedback = true) },
                     onSaveProduct = { vm.saveSellerProduct(it) },
                     onDeleteProduct = { vm.deleteSellerProduct(it) },
                     onUpdateOrderStatus = { id, status -> vm.updateOrderStatus(id, status) },
